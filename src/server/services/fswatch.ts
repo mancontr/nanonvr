@@ -41,8 +41,9 @@ const handleUpdateAll = async (): Promise<void> => {
 /**
  * Registers any complete recording not yet on the DB, for a single camera.
  *
- * The first time, all day folders are checked (to recover from downtime).
- * After that, only the last two ones are, which covers day changes.
+ * The first time, all day folders are checked, and tracks whose file is gone
+ * are dropped (to recover from downtime). After that, only the last two day
+ * folders are checked, which covers day changes.
  * @param camId The target camera
  */
 const handleUpdate = async (camId: string): Promise<void> => {
@@ -53,7 +54,8 @@ const handleUpdate = async (camId: string): Promise<void> => {
   await migrateLegacyTemp(camId)
 
   const days = fs.readdirSync(camFolder).filter(d => DAY_RE.test(d)).sort()
-  const toScan = fullyScanned.has(camId) ? days.slice(-2) : days
+  const firstScan = !fullyScanned.has(camId)
+  const toScan = firstScan ? days : days.slice(-2)
   let added = 0
 
   for (const day of toScan) {
@@ -76,10 +78,13 @@ const handleUpdate = async (camId: string): Promise<void> => {
   fullyScanned.add(camId)
   if (added) sendRecording(camId)
 
-  // Also check if some old ones need to be deleted
-  db.getTracks(camId)
-    .filter(track => !fs.existsSync(path.join(camFolder, track.filename.substring(0, 10), track.filename)))
-    .forEach(track => db.removeTrack(camId, track.filename))
+  // Forget tracks whose file is gone. Our cleanup already removes the ones it
+  // deletes, so this only catches changes made while we were not running.
+  if (firstScan) {
+    db.getTracks(camId)
+      .filter(track => !fs.existsSync(path.join(camFolder, track.filename.substring(0, 10), track.filename)))
+      .forEach(track => db.removeTrack(camId, track.filename))
+  }
 }
 
 /**

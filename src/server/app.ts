@@ -1,4 +1,5 @@
 import path from 'node:path'
+import compression from 'compression'
 import express, { ErrorRequestHandler } from 'express'
 import api from 'src/server'
 import { init } from 'src/server/services/config'
@@ -28,6 +29,9 @@ export const start = async (frontend: Frontend) => {
 
   const app = express()
   app.disable('x-powered-by')
+  // Only for compressible types (JSON, HTML, JS...): video, images and HLS
+  // playlists go untouched, so live and playback streams are not delayed
+  app.use(compression())
   app.use(express.json())
 
   app.use(api)

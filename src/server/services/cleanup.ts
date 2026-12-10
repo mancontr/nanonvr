@@ -52,6 +52,14 @@ const doCleanup = async (): Promise<void> => {
       const file = path.join(dayDir, track.filename)
       try {
         await fs.unlink(file)
+      } catch (err) {
+        if (err?.code !== 'ENOENT') {
+          console.warn(err?.message || err)
+          continue // Still there: keep it on the DB
+        }
+      }
+      db.removeTrack(track.uuid, track.filename)
+      try {
         if ((await fs.readdir(dayDir)).length === 0) {
           await fs.rmdir(dayDir)
         }

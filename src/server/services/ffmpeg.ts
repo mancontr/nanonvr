@@ -45,8 +45,12 @@ export const generateRange = (files: ConcatEntry[], outputPath: string, metadata
   })
 }
 
+// Scaling down costs no extra CPU (it is offset by encoding a smaller JPEG),
+// while a 4K frame would be ~1MB for each refresh of a thumbnail
+const SNAPSHOT_WIDTH = 1280
+
 /**
- * Grabs a single frame from a stream, as a JPEG.
+ * Grabs a single frame from a stream, as a JPEG of at most SNAPSHOT_WIDTH.
  * Only keyframes are decoded, which keeps CPU usage to a minimum.
  */
 export const grabFrame = (url: string, timeoutMs = 10000): Promise<Buffer> =>
@@ -64,6 +68,7 @@ export const grabFrame = (url: string, timeoutMs = 10000): Promise<Buffer> =>
       '-i', url,
       '-an',
       '-frames:v', '1',
+      '-vf', `scale='min(${SNAPSHOT_WIDTH},iw)':-2`, // Never upscale
       '-q:v', '4',
       '-f', 'image2',
       '-c:v', 'mjpeg',
