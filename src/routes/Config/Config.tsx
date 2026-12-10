@@ -1,4 +1,3 @@
-import React from 'react'
 import { Routes, Route } from 'react-router-dom'
 import CamEdit from './CamEdit/CamEdit'
 import CamList from './CamList/CamList'

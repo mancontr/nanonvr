@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { usePlayPointState } from 'src/routes/Home/PlayPointContext'
 import { useSliceState } from './SliceContext'
 import DownloadModal from './DownloadModal'

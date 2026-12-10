@@ -1,4 +1,3 @@
-import React from 'react'
 import { FormattedDate, FormattedTime } from 'react-intl'
 import { useWidth } from 'src/hooks/responsive'
 import { usePlayPointState } from 'src/routes/Home/PlayPointContext'

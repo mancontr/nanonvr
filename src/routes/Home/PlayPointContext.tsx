@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { PlayPoint } from 'src/types'
 
@@ -14,7 +14,7 @@ interface PlayPointContextType {
 const PlayPointContext = createContext<PlayPointContextType>(null)
 
 export const PlayPointProvider = ({ children }) => {
-  const loc = useLocation<any>()
+  const loc = useLocation()
   const [playPoint, setPlayPointInternal] = useState<PlayPoint>(() => {
     if (loc.state?.camId && loc.state?.ts) return { camId: loc.state.camId, ts: parseInt(loc.state.ts) }
   })

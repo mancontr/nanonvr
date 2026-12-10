@@ -1,8 +1,9 @@
-declare const __CLIENT__: boolean, window: any
-
-const basename = (__CLIENT__
-  ? window.frameElement ? new URL(window.frameElement.src).pathname.slice(0, -1) : ''
-  : process.env.APP_URL || ('http://localhost:' + (process.env.PORT || '3000'))
-)
+/*
+ * Path the app is mounted on, without the trailing slash ('' at the root).
+ *
+ * The server writes it into the page's <base> tag (see src/server/frontend.ts),
+ * so it is right both on direct access and behind Home Assistant's ingress.
+ */
+const basename = new URL(document.baseURI).pathname.replace(/\/$/, '')
 
 export default basename

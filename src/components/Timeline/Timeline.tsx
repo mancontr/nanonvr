@@ -1,4 +1,3 @@
-import React from 'react'
 import TimelineLayers from './TimelineLayers'
 import TimelineScale from './TimelineScale'
 import Controls from './Controls'

@@ -1,4 +1,4 @@
-import React, { Suspense } from 'react'
+import { Suspense } from 'react'
 import { useCameras } from 'src/hooks/api'
 import { usePlayPointState } from 'src/routes/Home/PlayPointContext'
 import Loading from '../Loading/Loading'

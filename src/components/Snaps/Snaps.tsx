@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useRef } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
 import Loading from 'src/components/Loading/Loading'
 import basename from 'src/util/basename'
 import { useCameras } from 'src/hooks/api'

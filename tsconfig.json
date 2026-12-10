@@ -1,6 +1,6 @@
 {
   "compileOnSave": false,
-  "include": ["src/**/*", "globals.d.ts", "runtime.conf.d/**/*"],
+  "include": ["src/**/*", "vite.config.mts"],
   "compilerOptions": {
       "allowSyntheticDefaultImports": true,
       "lib": [
@@ -11,8 +11,9 @@
       "jsx": "react-jsx",
       "target": "ES2022",
       "module": "ESNext",
-      "moduleResolution": "node",
-      "baseUrl": ".",
+      "moduleResolution": "bundler",
+      "types": ["node", "vite/client"],
+      "strict": false,
       "noImplicitAny": false,
       "noUnusedLocals": true,
       "noUnusedParameters": true,
@@ -23,11 +24,6 @@
       "sourceMap": true,
       "skipLibCheck": true,
       "paths": {
-        "@components/*": ["./src/components/*"],
-        "@utils/*": ["./src/utils/*"],
-        "@routes/*": ["./src/routes/*"],
-        "@static/*": ["./src/static/*"],
-        "@hooks/*": ["./src/hooks/*"],
         "src/*": ["./src/*"],
       }
   }

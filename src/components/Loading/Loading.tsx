@@ -1,4 +1,3 @@
-import React from 'react'
 import './Loading.sass'
 
 const Loading = ({ className, ...others }: any) => {

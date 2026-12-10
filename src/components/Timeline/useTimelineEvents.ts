@@ -18,7 +18,7 @@ const useTimelineEvents = () => {
   const [slice, setSlice] = useSliceState()
   const setPlayPoint = useSetPlayPoint()
   const s = useRef<ActionState>({ taps: new Map(), slice: slice })
-  const element = useRef<HTMLDivElement>()
+  const element = useRef<HTMLDivElement>(null)
 
   const handleSeek = (tap: Tap) => {
     if (tap.target?.classList?.contains('video-block')) {

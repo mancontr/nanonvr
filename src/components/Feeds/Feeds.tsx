@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import basename from 'src/util/basename'
 import { isPlaybackTrack } from 'src/util/dates'
 import { useTrackFromPlayPoint } from 'src/hooks/playback'

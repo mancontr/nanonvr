@@ -1,4 +1,3 @@
-import React from 'react'
 import { useCameraTracks } from 'src/hooks/api'
 import { trackGroupAddDates } from 'src/util/dates'
 import { useSlice } from './SliceContext'

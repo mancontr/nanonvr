@@ -212,11 +212,8 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 const handleLogLine = (line: string) => {
   if (!line.trim()) return
   const match = line.match(/\[path ([^\]]+)\]/)
-  if (match) {
-    log(match[1], line)
-  } else if (/ (ERR|WAR) /.test(line)) {
-    console.warn('[mediamtx]', line)
-  }
+  if (match) log(match[1], line)
+  if (/ (ERR|WAR) /.test(line)) console.warn('[mediamtx]', line)
 }
 
 /**

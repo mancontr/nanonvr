@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
 import basename from 'src/util/basename'
@@ -85,7 +85,7 @@ interface EventCardProps {
 
 const EventCard = ({ event, isBig, active, ...other }: EventCardProps) => {
   const [isVisible, setVisible] = useState(active)
-  const ref = useRef<any>()
+  const ref = useRef<any>(null)
   const url = `${basename}/media/${event.uuid}/events/${event.filename}`
   const readableName = event.originalName.substring(event.originalName.lastIndexOf('/') + 1)
 

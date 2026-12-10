@@ -1,4 +1,3 @@
-import React from 'react'
 import { FormattedMessage } from 'react-intl'
 import { NavLink } from 'react-router-dom'
 import './TopBar.sass'
@@ -8,7 +7,7 @@ const TopBar = () => {
     <header id="top-bar">
       <h1><FormattedMessage id="title" /></h1>
       <div className="sections">
-        <NavLink to="/" exact>
+        <NavLink to="/" end>
           <span className="icon icon-home" />
           <span className="label">
             <FormattedMessage id="topbar.home" />

@@ -10,13 +10,6 @@ export const apiCall = async (route: string) => {
   return data.data || data
 }
 
-export interface HassSelfInfo {
-  ingress_url: string
-  // ... and many more
-}
-
-export const getSelfInfo = (): Promise<HassSelfInfo> => apiCall('/addons/self/info')
-
 export interface HassMqtt {
   host: string
   port: number
