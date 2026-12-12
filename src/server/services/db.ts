@@ -109,6 +109,12 @@ export class Database {
       .all()
   }
 
+  getLastImageEvent(camId: string): Event | undefined {
+    return this.db
+      .prepare('SELECT * FROM event WHERE uuid = ? AND NOT isVideo ORDER BY filename DESC LIMIT 1')
+      .get([camId])
+  }
+
   getOldEvents(beforeFilename: string): Event[] {
     return this.db
       .prepare('SELECT * FROM event WHERE filename < ?')

@@ -3,7 +3,8 @@ import { Readable } from 'stream'
 import { getConfig } from '../services/config'
 import * as cameras from '../services/cameras'
 import * as mediamtx from '../services/mediamtx'
-import { grabFrame } from '../services/ffmpeg'
+import { getSnapshot } from '../services/snapshots'
+import { captureEvent } from '../services/events'
 
 export const getCameras: RequestHandler = (_, res) => {
   const cams = getConfig().cameras
@@ -37,23 +38,6 @@ export const recordStop: RequestHandler = async (req, res) => {
   res.send({})
 }
 
-// Snapshots are shared for a short while, so many viewers cost the same as one
-const SNAPSHOT_TTL = 2000
-const snapshots = new Map<string, { time: number, promise: Promise<Buffer> }>()
-
-const getSnapshot = (camId: string): Promise<Buffer> => {
-  const cached = snapshots.get(camId)
-  // Pending ones (time = Infinity) are always shared
-  if (cached && Date.now() - cached.time < SNAPSHOT_TTL) return cached.promise
-  const entry = { time: Infinity, promise: grabFrame(mediamtx.getRtmpUrl(camId)) }
-  snapshots.set(camId, entry)
-  entry.promise.then(
-    () => { entry.time = Date.now() },
-    () => { if (snapshots.get(camId) === entry) snapshots.delete(camId) }
-  )
-  return entry.promise
-}
-
 export const getThumb: RequestHandler = async (req, res) => {
   const cam = cameras.getCamera(req.params.id)
   if (!cam) {
@@ -83,6 +67,18 @@ export const getThumb: RequestHandler = async (req, res) => {
     Readable.fromWeb(fres.body as any).pipe(res)
   } catch (e) {
     res.status(502).send({ error: e.message })
+  }
+}
+
+export const capture: RequestHandler = async (req, res) => {
+  if (!cameras.getCamera(req.params.id)) {
+    res.status(404).send({ error: 'Not Found' })
+    return
+  }
+  try {
+    res.send(await captureEvent(req.params.id))
+  } catch (e) {
+    res.status(503).send({ error: e.message })
   }
 }
 

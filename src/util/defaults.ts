@@ -3,7 +3,7 @@ export const mergeDefaults = <T> (value: T, def: T): T => {
   if (typeof value === 'object') {
     const merge: any = { ...def }
     for (const k in value) {
-      merge[k] = mergeDefaults(value[k], def[k])
+      merge[k] = mergeDefaults(value[k], def?.[k])
     }
     return merge
   }
@@ -23,7 +23,7 @@ export const cleanDefaults = <T> (value: T, def: T): T => {
     let anyNonDefault = false
     const clean: any = { }
     for (const k in value) {
-      const v = cleanDefaults(value[k], def[k])
+      const v = cleanDefaults(value[k], def?.[k])
       if (v !== null && v !== undefined) {
         anyNonDefault = true
         clean[k] = v

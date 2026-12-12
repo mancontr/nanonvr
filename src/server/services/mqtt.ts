@@ -3,6 +3,14 @@ import * as mqtt from 'async-mqtt'
 import bus from "./bus"
 import { getConfig } from "./config"
 import pkg from '../../../package.json'
+import fs from 'fs'
+import path from 'path'
+import { Event } from 'src/types'
+import db from './db'
+import { captureEvent } from './events'
+
+// Pressing a camera's "Capture" button in HA publishes here
+const CAPTURE_TOPIC = /^nanonvr\/cams\/([^/]+)\/capture$/
 
 let client = null
 
@@ -15,11 +23,14 @@ const initialize = async () => {
     console.error('[MQTT] Cannot connect to server:', e)
     return
   }
+  client.on('message', handleMessage)
   client.on('connect', async () => {
     console.log('[MQTT] Connected to server.')
     try {
+      await client.subscribe('nanonvr/cams/+/capture', { qos: 1 })
       await syncDevices()
       await syncStates()
+      await syncLastEvents()
     } catch (e) {
       console.error('[MQTT] Error syncing initial state:', e.message)
     }
@@ -86,12 +97,40 @@ export const syncDevices = async () => {
             name: `Recording`,
             unique_id: `nanonvr_cam_${camera.uuid}_recording`,
             value_template: "{{ value_json.recording }}"
+          },
+          capture: {
+            platform: 'button',
+            name: 'Capture',
+            icon: 'mdi:camera',
+            unique_id: `nanonvr_cam_${camera.uuid}_capture`,
+            command_topic: `nanonvr/cams/${camera.uuid}/capture`,
+          },
+          last_event: {
+            platform: 'image',
+            name: 'Last event',
+            unique_id: `nanonvr_cam_${camera.uuid}_last_event`,
+            image_topic: `nanonvr/cams/${camera.uuid}/last_event`,
+            content_type: 'image/jpeg',
           }
         },
         state_topic: `nanonvr/cams/${camera.uuid}/state`,
       }),
       { qos: 2, retain: true }
     )
+  }
+}
+
+const handleMessage = async (topic: string) => {
+  const camId = topic.match(CAPTURE_TOPIC)?.[1]
+  if (!camId) return
+  if (!getConfig().cameras?.some(c => c.uuid === camId)) {
+    console.warn(`[MQTT] Capture requested for unknown camera: ${camId}`)
+    return
+  }
+  try {
+    await captureEvent(camId)
+  } catch (e) {
+    console.warn(`[MQTT] Capture failed for ${camId}:`, e.message)
   }
 }
 
@@ -169,6 +208,27 @@ export const syncStates = async () => {
   }
 }
 
+// Publish an image event as the camera's "Last event" (retained, so HA gets
+// it after a restart). Video events are skipped, as an image entity can't
+// show them.
+const publishLastEvent = async (event: Event, file: Buffer) => {
+  if (!client || event.isVideo) return
+  await client.publish(`nanonvr/cams/${event.uuid}/last_event`, file, { qos: 1, retain: true })
+}
+
+// Republish the last image event of every camera, in case the broker lost
+// them, or some event happened while we were disconnected
+const syncLastEvents = async () => {
+  const config = getConfig()
+  for (const camera of config.cameras) {
+    const event = db.getLastImageEvent(camera.uuid)
+    if (!event) continue
+    const file = path.join(config.folders.video, camera.uuid, 'events', event.filename)
+    if (!fs.existsSync(file)) continue
+    await publishLastEvent(event, fs.readFileSync(file))
+  }
+}
+
 // Send a motion event
 export const sendEvent = async (camId: string) => {
   if (!client) return
@@ -217,3 +277,6 @@ const getMqttUrl = async (): Promise<string | null> => {
 }
 
 bus.once('configLoaded', initialize)
+bus.on('eventSaved', (event, file) => {
+  publishLastEvent(event, file).catch(e => console.warn('[MQTT] Could not publish last event:', e.message))
+})

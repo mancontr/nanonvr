@@ -78,7 +78,7 @@ const cleanupOldEvents = async (): Promise<void> => {
   const retentionDays = config.storage.eventRetentionDays || 30
   if (retentionDays <= 0) return
   const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000)
-  // Same format as event filenames produced in ftp.ts: "YYYYMMDD HHMMSS mmm"
+  // Same format as event filenames produced in events.ts: "YYYYMMDD HHMMSS mmm"
   const cutoffName = cutoff.toISOString()
     .replace(/[T.]/g, ' ')
     .replace(/[Z:\-]/g, '')

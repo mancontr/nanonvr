@@ -1,9 +1,10 @@
 import { EventEmitter } from 'events'
-import { Config } from 'src/types'
+import { Config, Event } from 'src/types'
 
 interface BusEvents {
   configLoaded: (config: Config) => void
   configUpdated: (config: Config) => void
+  eventSaved: (event: Event, file: Buffer) => void
 }
 
 declare interface Bus {

@@ -1,8 +1,7 @@
 import { promises as dns } from 'dns'
-import fs from 'fs'
 import net from 'net'
 import path from 'path'
-import db from './db'
+import { saveEvent } from './events'
 import { sendEvent } from './mqtt'
 import { getHaInfo } from './hass'
 import { getConfig } from './config'
@@ -164,32 +163,13 @@ const handleFile = (buffer: Buffer, ts: number, clientIp: string, filename: stri
     return
   }
 
-  const folder = path.join(config.folders.video, camera.uuid, 'events')
-  fs.mkdirSync(folder, { recursive: true })
-
   let ext = filename.substring(filename.lastIndexOf('.') + 1)
   if (ext.includes('/') || ext.length > 4 || !ext) ext = 'jpg'
   ext = ext.toLowerCase()
-
   const isVideo = ['mp4', 'mov', 'h264', 'avi', 'qt', 'wmv', 'flv', 'mkv', 'webm'].includes(ext)
 
-  const date = new Date(ts).toISOString()
-    .replace(/[T.]/g, ' ')
-    .replace(/[Z:\-]/g, '')
-  const newExt = isVideo ? 'mp4' : 'jpg'
-  const newName = date + '.' + newExt
-  const destination = path.join(folder, newName)
-
-  fs.writeFileSync(destination, buffer)
-  db.addEvent(camera.uuid, {
-    uuid: camera.uuid,
-    filename: newName,
-    filesize: buffer.byteLength,
-    originalName: filename,
-    isVideo: isVideo
-  })
+  saveEvent(camera.uuid, buffer, { ts, originalName: filename, isVideo })
   sendEvent(camera.uuid)
-  // console.log(`[ftp] Received file: ${clientIp}:${filename} ; saved at: ${destination}`)
 }
 
 bus.once('configLoaded', start)
