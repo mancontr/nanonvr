@@ -55,14 +55,17 @@ const SNAPSHOT_WIDTH = 1280
  */
 export const grabFrame = (url: string, timeoutMs = 10000): Promise<Buffer> =>
   new Promise((resolve, reject) => {
-    const rtspArgs = url.startsWith('rtsp:') ? [
+    const protocolArgs = url.startsWith('rtsp:') ? [
       '-rtsp_transport', 'tcp',
       '-allowed_media_types', 'video',
+    ] : url.startsWith('rtmp:') ? [
+      // Without it, MediaMTX only sends legacy RTMP codecs, skipping H.265
+      '-rtmp_enhanced_codecs', 'hvc1,av01,vp09',
     ] : []
     const proc = spawn('ffmpeg', [
       '-hide_banner',
       '-loglevel', 'error',
-      ...rtspArgs,
+      ...protocolArgs,
       // Stream params come with the first packets (RTSP handshake or RTMP
       // sequence headers), so skip probing, which would wait for 5s of media
       '-analyzeduration', '0',
