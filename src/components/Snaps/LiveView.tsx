@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import Hls from 'hls.js/light'
 import Loading from 'src/components/Loading/Loading'
+import ZoomPan from 'src/components/ZoomPan/ZoomPan'
 import basename from 'src/util/basename'
 import { Camera } from 'src/types'
 
@@ -87,16 +88,18 @@ const LiveView = ({ cam, onClick, fallback }: LiveViewProps) => {
   if (failed) return <>{fallback}</>
   return (
     <div className="snap live-view" onClick={onClick}>
-      <video
-        className="live"
-        ref={videoRef}
-        autoPlay
-        muted
-        playsInline
-        onPlaying={onPlaying}
-        onWaiting={onWaiting}
-        onError={() => setFailed(true)}
-      />
+      <ZoomPan key={cam.uuid}>
+        <video
+          className="live"
+          ref={videoRef}
+          autoPlay
+          muted
+          playsInline
+          onPlaying={onPlaying}
+          onWaiting={onWaiting}
+          onError={() => setFailed(true)}
+        />
+      </ZoomPan>
       {loading && <Loading />}
     </div>
   )

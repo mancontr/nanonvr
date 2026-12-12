@@ -3,6 +3,7 @@ import basename from 'src/util/basename'
 import { isPlaybackTrack } from 'src/util/dates'
 import { useTrackFromPlayPoint } from 'src/hooks/playback'
 import { usePlayPointState } from 'src/routes/Home/PlayPointContext'
+import ZoomPan from 'src/components/ZoomPan/ZoomPan'
 import './Feeds.sass'
 
 // Length of each playback stream; playback continues seamlessly after it
@@ -92,8 +93,12 @@ const Feeds = () => {
 
   return (
     <div id="feeds">
-      {url &&
-        <video key={url} ref={videoRef} src={url} autoPlay onTimeUpdate={handleTimeUpdate} onEnded={handleEnded} onError={handleError} />
+      {track &&
+        <ZoomPan key={playPoint.camId}>
+          {url &&
+            <video key={url} ref={videoRef} src={url} autoPlay onTimeUpdate={handleTimeUpdate} onEnded={handleEnded} onError={handleError} />
+          }
+        </ZoomPan>
       }
       {!track &&
         <img src={`${basename}/images/no-video.png`} alt="No video" />
