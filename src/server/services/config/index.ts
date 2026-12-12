@@ -1,9 +1,8 @@
 /**
  * Config Service
  *
- * This service deals with everything related to config, including:
- *   - Reading and writing the YAML config file
- *   - Fetching the Home Assistant config, if running on HAOS
+ * Reads and writes the YAML config file, and tells the other services when
+ * it is loaded or changed.
  */
 
 import path from 'path'

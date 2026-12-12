@@ -19,7 +19,8 @@ const TimelineLayers = () => {
     <div id="layers">
       <div className="legend">
         {cameras.map(cam =>
-          <div className={'layer-entry' + (cam.uuid === playPoint?.camId ? ' active' : '')} key={cam.uuid}>
+          <div className={'layer-entry' + (cam.uuid === playPoint?.camId ? ' active' : '')} key={cam.uuid}
+            onClick={() => setPlayPoint({ camId: cam.uuid, ts: ts ?? undefined })}>
             {cam.name}
           </div>
         )}
