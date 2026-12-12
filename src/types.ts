@@ -57,7 +57,13 @@ export interface MqttConfig {
   url?: string
 }
 
+export interface ServerConfig {
+  uuid?: string // Stable id of this NVR, for integrations
+  token?: string // Grants access to the integration API and the RTSP streams
+}
+
 export interface Config {
+  server?: ServerConfig
   cameras?: Camera[]
   folders?: FoldersConfig
   ftp?: FtpConfig

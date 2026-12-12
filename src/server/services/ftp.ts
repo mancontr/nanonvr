@@ -168,7 +168,7 @@ const handleFile = (buffer: Buffer, ts: number, clientIp: string, filename: stri
   ext = ext.toLowerCase()
   const isVideo = ['mp4', 'mov', 'h264', 'avi', 'qt', 'wmv', 'flv', 'mkv', 'webm'].includes(ext)
 
-  saveEvent(camera.uuid, buffer, { ts, originalName: filename, isVideo })
+  saveEvent(camera.uuid, buffer, { ts, originalName: filename, isVideo, source: 'camera' })
   sendEvent(camera.uuid)
 }
 

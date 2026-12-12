@@ -1,9 +1,16 @@
 const token: string = process.env.SUPERVISOR_TOKEN
 
-export const apiCall = async (route: string) => {
+export const isSupervised = () => !!token
+
+export const apiCall = async (route: string, method = 'GET', body?: any) => {
   if (!token) throw new Error('[HASS] No token available')
   const response = await fetch('http://supervisor' + route, {
-    headers: { 'Authorization': 'Bearer ' + token }
+    method,
+    headers: {
+      'Authorization': 'Bearer ' + token,
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
   })
   if (!response.ok) throw new Error('[HASS] Bad response: ' + response.status)
   const data = await response.json()
@@ -25,3 +32,10 @@ export interface HassHAInfo {
 }
 
 export const getHaInfo = (): Promise<HassHAInfo> => apiCall('/core/api/config')
+
+/**
+ * Announces a service to Home Assistant, which will offer to set up the
+ * integration of the same name with this config
+ */
+export const announceDiscovery = (service: string, config: any) =>
+  apiCall('/discovery', 'POST', { service, config })

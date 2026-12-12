@@ -12,6 +12,8 @@
  *     break the first keyframe that ffmpeg decodes
  *   - Serves live views over HLS (proxied by our API), remuxing only the
  *     cameras someone is watching
+ *   - Serves live views over RTSP to the network, for integrations like
+ *     Home Assistant. Outside localhost, it requires the server token
  *
  * The config file is generated before each launch. Later changes are applied
  * through the MediaMTX API, so unchanged cameras are never interrupted.
@@ -22,10 +24,11 @@ import os from 'os'
 import path from 'path'
 import { ChildProcess, spawn } from 'child_process'
 import { Camera, Config } from 'src/types'
-import bus from './bus'
+import bus, { RecorderStatus } from './bus'
 import { getConfig } from './config'
+import { getToken, RTSP_USER } from './auth'
 
-export type RecorderStatus = 'IDLE' | 'ACTIVE' | 'RESTARTING'
+export type { RecorderStatus }
 
 const BIN = process.env.MEDIAMTX_BIN || 'mediamtx'
 const RTSP_PORT = parseInt(process.env.MEDIAMTX_RTSP_PORT) || 18554
@@ -35,6 +38,7 @@ const PLAYBACK_PORT = parseInt(process.env.MEDIAMTX_PLAYBACK_PORT) || 19996
 const HLS_PORT = parseInt(process.env.MEDIAMTX_HLS_PORT) || 18888
 const API = `http://127.0.0.1:${API_PORT}/v3`
 const RESTART_DELAY = 5000
+const STATUS_INTERVAL = 5000
 const MAX_LOG_LINES = 100
 
 let proc: ChildProcess = null
@@ -46,7 +50,7 @@ let initialized = false // Stale instances have been dealt with
 const ownerToken = Symbol('mediamtx-owner')
 const isOwner = () => (globalThis as any).__nanonvrMediamtxOwner === ownerToken
 let shuttingDown = false
-const stopped = new Set<string>() // Cameras whose recording was manually stopped
+const stopped = new Set<string>() // Cameras whose recording was manually stopped (debug only)
 const logs = new Map<string, string[]>()
 
 // --- Config generation ---
@@ -56,16 +60,19 @@ const getConfPath = () => path.join(os.tmpdir(), 'nanonvr', 'mediamtx.yml')
 const getRecordPath = (config: Config) =>
   path.join(path.resolve(config.folders.video), '%path', '%Y-%m-%d', '%Y-%m-%d %H-%M-%S-%f')
 
+const isRecording = (cam: Camera) => !stopped.has(cam.uuid)
+
 const getPathConf = (cam: Camera) => ({
   source: cam.streamMain,
-  record: !stopped.has(cam.uuid),
+  record: isRecording(cam),
 })
 
 const genConf = (config: Config) => ({
   logLevel: 'info',
   logDestinations: ['stdout'],
 
-  // Everything is bound to localhost, and only we talk to it
+  // Everything is bound to localhost, and only we talk to it, except RTSP,
+  // which others can read with the server token
   authMethod: 'internal',
   authInternalUsers: [{
     user: 'any',
@@ -76,7 +83,15 @@ const genConf = (config: Config) => ({
       { action: 'playback' },
       { action: 'api' },
     ],
+  }, {
+    user: RTSP_USER,
+    pass: getToken(),
+    ips: [],
+    permissions: [{ action: 'read' }],
   }],
+  // Readers get whole keyframes at once, and big ones (4K) would not fit on
+  // the default queue, so they would lose frames
+  writeQueueSize: 4096,
 
   api: true,
   apiAddress: `127.0.0.1:${API_PORT}`,
@@ -84,7 +99,7 @@ const genConf = (config: Config) => ({
   playbackAddress: `127.0.0.1:${PLAYBACK_PORT}`,
   rtsp: true,
   rtspTransports: ['tcp'],
-  rtspAddress: `127.0.0.1:${RTSP_PORT}`,
+  rtspAddress: `:${RTSP_PORT}`,
   // Low-latency HLS, only while someone watches (no transcoding involved)
   hls: true,
   hlsAddress: `127.0.0.1:${HLS_PORT}`,
@@ -191,8 +206,12 @@ const killStale = async () => {
 const init = async () => {
   (globalThis as any).__nanonvrMediamtxOwner = ownerToken
   await killStale() // Including the one from a previous copy of this module
+  // The config needs it, and creating it saves the config, which must not
+  // happen once we are syncing changes
+  getToken()
   initialized = true
   launch()
+  statusTimer = setInterval(() => { pollStatuses().catch(() => {}) }, STATUS_INTERVAL)
 }
 
 const restart = () => {
@@ -284,7 +303,8 @@ const sync = async () => {
 // --- Public interface ---
 
 export const getStatus = async (camId: string): Promise<RecorderStatus> => {
-  if (stopped.has(camId)) return 'IDLE'
+  const cam = getConfig().cameras?.find(c => c.uuid === camId)
+  if (cam && !isRecording(cam)) return 'IDLE'
   if (!running) return 'RESTARTING'
   try {
     const info = await api('GET', `/paths/get/${encodeURIComponent(camId)}`)
@@ -300,17 +320,62 @@ export const startRecording = async (camId: string) => {
   stopped.delete(camId)
   log(camId, '*** Recording enabled')
   await sync()
+  await pollStatuses()
 }
 
 export const stopRecording = async (camId: string) => {
   stopped.add(camId)
   log(camId, '*** Recording disabled')
   await sync()
+  await pollStatuses()
 }
+
+// --- Status tracking ---
+
+const statuses = new Map<string, RecorderStatus>()
+let statusTimer: NodeJS.Timeout = null
+
+/**
+ * Checks every camera status, and announces the changes on the bus
+ */
+const pollStatuses = async () => {
+  if (!isOwner()) {
+    clearInterval(statusTimer) // A newer copy of this module took over
+    return
+  }
+  const ready = new Set<string>()
+  let known = running
+  if (running) {
+    try {
+      const list = await api('GET', '/paths/list?itemsPerPage=10000')
+      for (const item of list?.items || []) if (item.ready) ready.add(item.name)
+    } catch (e) {
+      known = false
+    }
+  }
+  const cameras = getConfig().cameras || []
+  for (const cam of cameras) {
+    const status: RecorderStatus = !isRecording(cam) ? 'IDLE'
+      : known && ready.has(cam.uuid) ? 'ACTIVE' : 'RESTARTING'
+    if (statuses.get(cam.uuid) === status) continue
+    statuses.set(cam.uuid, status)
+    bus.emit('cameraStatus', cam.uuid, status)
+  }
+  for (const id of statuses.keys()) {
+    if (!cameras.some(c => c.uuid === id)) statuses.delete(id)
+  }
+}
+
+/**
+ * Last known status of a camera, without asking MediaMTX
+ */
+export const getCachedStatus = (camId: string): RecorderStatus => statuses.get(camId) || 'RESTARTING'
 
 /**
  * URLs to read the live stream locally (they will not open a new camera connection)
  */
+export const getRtspPort = () => RTSP_PORT
+
 export const getRtspUrl = (camId: string) =>
   `rtsp://127.0.0.1:${RTSP_PORT}/${encodeURIComponent(camId)}`
 
@@ -338,4 +403,6 @@ export const getHlsUrl = (camId: string, file: string, query = '') =>
   `http://127.0.0.1:${HLS_PORT}/${encodeURIComponent(camId)}/${encodeURIComponent(file)}${query}`
 
 bus.once('configLoaded', init)
-bus.on('configUpdated', sync)
+bus.on('configUpdated', () => {
+  sync().then(pollStatuses).catch(e => console.error('[mediamtx] Could not apply config:', e.message))
+})

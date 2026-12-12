@@ -1,7 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import { Event } from 'src/types'
-import bus from './bus'
+import bus, { EventSource } from './bus'
 import db from './db'
 import { getConfig } from './config'
 import { getSnapshot } from './snapshots'
@@ -10,6 +10,7 @@ interface EventInfo {
   ts: number // When it happened, which names the file
   originalName: string
   isVideo: boolean
+  source: EventSource
 }
 
 /**
@@ -19,6 +20,18 @@ interface EventInfo {
 const getEventName = (ts: number) => new Date(ts).toISOString()
   .replace(/[T.]/g, ' ')
   .replace(/[Z:\-]/g, '')
+
+const EVENT_NAME_RE = /^(\d{4})(\d{2})(\d{2}) (\d{2})(\d{2})(\d{2}) (\d{3})/
+
+/**
+ * When an event happened (ms timestamp), from its filename
+ */
+export const getEventTime = (filename: string): number | null => {
+  const m = filename.match(EVENT_NAME_RE)
+  if (!m) return null
+  const [, y, mo, d, h, mi, s, ms] = m.map(Number)
+  return Date.UTC(y, mo - 1, d, h, mi, s, ms)
+}
 
 /**
  * Stores a file as an event of a camera
@@ -39,7 +52,7 @@ export const saveEvent = (camId: string, buffer: Buffer, info: EventInfo): Event
     originalName: info.originalName,
     isVideo: info.isVideo,
   })
-  bus.emit('eventSaved', event, buffer)
+  bus.emit('eventSaved', event, buffer, info.source)
   return event
 }
 
@@ -56,7 +69,7 @@ export const captureEvent = (camId: string): Promise<Event> => {
   if (pendingCaptures.has(camId)) return pendingCaptures.get(camId)
   const ts = Date.now()
   const promise = getSnapshot(camId, 0)
-    .then(jpeg => saveEvent(camId, jpeg, { ts, originalName: 'capture.jpg', isVideo: false }))
+    .then(jpeg => saveEvent(camId, jpeg, { ts, originalName: 'capture.jpg', isVideo: false, source: 'capture' }))
     .finally(() => pendingCaptures.delete(camId))
   pendingCaptures.set(camId, promise)
   return promise
