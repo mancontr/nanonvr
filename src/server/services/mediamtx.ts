@@ -5,8 +5,11 @@
  *   - Records each main stream as 60s fMP4 segments, directly on the final
  *     day folders (<video>/<camId>/<YYYY-MM-DD>/<YYYY-MM-DD HH-MM-SS-micros>.mp4)
  *   - Serves recordings through its playback server (proxied by our API)
- *   - Re-serves each camera locally over RTSP, so we can grab snapshots
- *     without opening new connections to the camera
+ *   - Re-serves each camera locally over RTMP, so we can grab snapshots
+ *     without opening new connections to the camera. Unlike its RTSP
+ *     server, which relays the camera's RTP packets as they come, RTMP is
+ *     muxed from whole frames, so quirky packetization (ie: Reolink) can't
+ *     break the first keyframe that ffmpeg decodes
  *   - Serves live views over HLS (proxied by our API), remuxing only the
  *     cameras someone is watching
  *
@@ -26,6 +29,7 @@ export type RecorderStatus = 'IDLE' | 'ACTIVE' | 'RESTARTING'
 
 const BIN = process.env.MEDIAMTX_BIN || 'mediamtx'
 const RTSP_PORT = parseInt(process.env.MEDIAMTX_RTSP_PORT) || 18554
+const RTMP_PORT = parseInt(process.env.MEDIAMTX_RTMP_PORT) || 19935
 const API_PORT = parseInt(process.env.MEDIAMTX_API_PORT) || 19997
 const PLAYBACK_PORT = parseInt(process.env.MEDIAMTX_PLAYBACK_PORT) || 19996
 const HLS_PORT = parseInt(process.env.MEDIAMTX_HLS_PORT) || 18888
@@ -87,7 +91,9 @@ const genConf = (config: Config) => ({
   hlsVariant: 'lowLatency',
   hlsAlwaysRemux: false,
   hlsMuxerCloseAfter: '60s',
-  rtmp: false,
+  rtmp: true,
+  rtmpAddress: `127.0.0.1:${RTMP_PORT}`,
+  rtmpEncryption: 'no',
   webrtc: false,
   srt: false,
   moq: false,
@@ -303,10 +309,13 @@ export const stopRecording = async (camId: string) => {
 }
 
 /**
- * URL to read the live stream locally (it will not open a new camera connection)
+ * URLs to read the live stream locally (they will not open a new camera connection)
  */
 export const getRtspUrl = (camId: string) =>
   `rtsp://127.0.0.1:${RTSP_PORT}/${encodeURIComponent(camId)}`
+
+export const getRtmpUrl = (camId: string) =>
+  `rtmp://127.0.0.1:${RTMP_PORT}/${encodeURIComponent(camId)}`
 
 /**
  * URL of a fMP4 stream starting at the given instant. It will stop on the

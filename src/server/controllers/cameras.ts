@@ -45,7 +45,7 @@ const getSnapshot = (camId: string): Promise<Buffer> => {
   const cached = snapshots.get(camId)
   // Pending ones (time = Infinity) are always shared
   if (cached && Date.now() - cached.time < SNAPSHOT_TTL) return cached.promise
-  const entry = { time: Infinity, promise: grabFrame(mediamtx.getRtspUrl(camId)) }
+  const entry = { time: Infinity, promise: grabFrame(mediamtx.getRtmpUrl(camId)) }
   snapshots.set(camId, entry)
   entry.promise.then(
     () => { entry.time = Date.now() },

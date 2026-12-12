@@ -14,10 +14,25 @@ interface LiveViewProps {
  * Live view of a camera, using low-latency HLS from MediaMTX (through our
  * proxy). Shows the fallback instead if it can't be played.
  */
+// At the live edge, low-latency HLS often runs out of buffer for a few ms
+// until the next part arrives. Those stalls are invisible (the last frame
+// stays on screen), so only show the spinner if a stall lasts longer than this
+const STALL_SPINNER_DELAY = 1000
+
 const LiveView = ({ cam, onClick, fallback }: LiveViewProps) => {
   const videoRef = useRef<HTMLVideoElement>(null)
+  const stallTimer = useRef<ReturnType<typeof setTimeout>>(null)
   const [failed, setFailed] = useState(false)
   const [loading, setLoading] = useState(true) // Until frames are playing
+
+  const onWaiting = () => {
+    clearTimeout(stallTimer.current)
+    stallTimer.current = setTimeout(() => setLoading(true), STALL_SPINNER_DELAY)
+  }
+  const onPlaying = () => {
+    clearTimeout(stallTimer.current)
+    setLoading(false)
+  }
 
   useEffect(() => {
     const video = videoRef.current
@@ -60,6 +75,7 @@ const LiveView = ({ cam, onClick, fallback }: LiveViewProps) => {
     }
 
     return () => {
+      clearTimeout(stallTimer.current)
       hls?.destroy()
       // Ensure the connection gets closed (see Feeds)
       video.pause()
@@ -77,8 +93,8 @@ const LiveView = ({ cam, onClick, fallback }: LiveViewProps) => {
         autoPlay
         muted
         playsInline
-        onPlaying={() => setLoading(false)}
-        onWaiting={() => setLoading(true)}
+        onPlaying={onPlaying}
+        onWaiting={onWaiting}
         onError={() => setFailed(true)}
       />
       {loading && <Loading />}

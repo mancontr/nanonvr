@@ -55,13 +55,16 @@ const SNAPSHOT_WIDTH = 1280
  */
 export const grabFrame = (url: string, timeoutMs = 10000): Promise<Buffer> =>
   new Promise((resolve, reject) => {
+    const rtspArgs = url.startsWith('rtsp:') ? [
+      '-rtsp_transport', 'tcp',
+      '-allowed_media_types', 'video',
+    ] : []
     const proc = spawn('ffmpeg', [
       '-hide_banner',
       '-loglevel', 'error',
-      url.startsWith('rtsp:') && '-rtsp_transport', url.startsWith('rtsp:') && 'tcp',
-      // Stream params are already known from the RTSP handshake, so skip
-      // probing, which would otherwise wait for 5s of media
-      '-allowed_media_types', 'video',
+      ...rtspArgs,
+      // Stream params come with the first packets (RTSP handshake or RTMP
+      // sequence headers), so skip probing, which would wait for 5s of media
       '-analyzeduration', '0',
       '-probesize', '32k',
       '-skip_frame', 'nokey',
@@ -73,7 +76,7 @@ export const grabFrame = (url: string, timeoutMs = 10000): Promise<Buffer> =>
       '-f', 'image2',
       '-c:v', 'mjpeg',
       'pipe:1',
-    ].filter(x => x), { timeout: timeoutMs })
+    ], { timeout: timeoutMs })
     const chunks: Buffer[] = []
     let stderr = ''
     proc.stdout.on('data', chunk => chunks.push(chunk))
