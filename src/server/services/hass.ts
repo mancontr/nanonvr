@@ -17,15 +17,6 @@ export const apiCall = async (route: string, method = 'GET', body?: any) => {
   return data.data || data
 }
 
-export interface HassMqtt {
-  host: string
-  port: number
-  username: string
-  password: string
-}
-
-export const getMqttInfo = (): Promise<HassMqtt> => apiCall('/services/mqtt')
-
 export interface HassHAInfo {
   internal_url: string
   // ... and many more

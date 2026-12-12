@@ -2,7 +2,6 @@ import { promises as dns } from 'dns'
 import net from 'net'
 import path from 'path'
 import { saveEvent } from './events'
-import { sendEvent } from './mqtt'
 import { getHaInfo } from './hass'
 import { getConfig } from './config'
 import bus from './bus'
@@ -169,7 +168,6 @@ const handleFile = (buffer: Buffer, ts: number, clientIp: string, filename: stri
   const isVideo = ['mp4', 'mov', 'h264', 'avi', 'qt', 'wmv', 'flv', 'mkv', 'webm'].includes(ext)
 
   saveEvent(camera.uuid, buffer, { ts, originalName: filename, isVideo, source: 'camera' })
-  sendEvent(camera.uuid)
 }
 
 bus.once('configLoaded', start)

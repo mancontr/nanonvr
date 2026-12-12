@@ -12,7 +12,6 @@ import 'src/server/services/db'
 import 'src/server/services/mediamtx'
 import 'src/server/services/fswatch'
 import 'src/server/services/ftp'
-import 'src/server/services/mqtt'
 import 'src/server/services/discovery'
 
 const port = parseInt(process.env.PORT) || 3000

@@ -4,7 +4,6 @@ import db from 'src/server/services/db'
 import getMp4Length from 'src/util/getMp4Length'
 import bus from './bus'
 import { getConfig } from './config'
-import { sendRecording } from './mqtt'
 
 // MediaMTX writes to the current segment every second, so a file that has not
 // been modified for a while is complete (or its stream died, which also ends it)
@@ -56,7 +55,6 @@ const handleUpdate = async (camId: string): Promise<void> => {
   const days = fs.readdirSync(camFolder).filter(d => DAY_RE.test(d)).sort()
   const firstScan = !fullyScanned.has(camId)
   const toScan = firstScan ? days : days.slice(-2)
-  let added = 0
 
   for (const day of toScan) {
     const dayFolder = path.join(camFolder, day)
@@ -72,11 +70,9 @@ const handleUpdate = async (camId: string): Promise<void> => {
         filesize: stats.size,
         length: await getMp4Length(filepath),
       })
-      added++
     }
   }
   fullyScanned.add(camId)
-  if (added) sendRecording(camId)
 
   // Forget tracks whose file is gone. Our cleanup already removes the ones it
   // deletes, so this only catches changes made while we were not running.
